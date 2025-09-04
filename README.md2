@@ -1,0 +1,65 @@
+# Secure Polling App
+
+This project is a secure polling application built with Next.js and Supabase.  
+The main focus is strengthening authentication, authorization, and handling of sensitive operations.
+
+---
+
+## ✅ Completed Security Enhancements
+
+### Authentication Redirects
+- Updated **auth layout** (`app/(auth)/layout.tsx`) to use the **secure redirect utility** for authenticated users.
+- Updated **dashboard layout** (`app/(dashboard)/layout.tsx`) to use the **secure redirect utility** for unauthenticated users.
+
+### Environment Variable Security
+- Created `app/lib/utils/env-utils.ts` for securely handling environment variables.
+- Updated Supabase clients to use secure env utility functions:
+  - `lib/supabase/client.ts`
+  - `lib/supabase/server.ts`
+  - `lib/supabase/middleware.ts`
+- Updated `app/lib/utils/error-utils.ts` to use secure env handling.
+- Added **secure service client**: `lib/supabase/service-client.ts` for server-side operations requiring elevated privileges.
+- Updated root `middleware.ts` to use secure environment variable functions.
+- Added environment validation utilities:
+  - `app/lib/utils/env-validation.ts` (startup validation)
+  - `app/lib/server-init.ts` (server initialization validation)
+- Updated `app/layout.tsx` to validate env variables at startup.
+
+### Security Configurations
+- Created `app/lib/config/security-config.ts` for managing sensitive configuration values.
+- Updated CSRF middleware to use centralized security configuration:
+  - `app/lib/middleware/csrf-middleware.ts`
+
+---
+
+## 📋 Security To-Do List
+
+- [x] Secure authentication redirects
+- [x] Protect environment variables and sensitive operations
+- [ ] Fix vulnerable share functionality
+- [ ] Implement admin role authorization for the admin page
+- [ ] Secure poll deletion in admin panel with role verification
+- [ ] Implement authentication requirement for voting
+- [ ] Prevent IDOR vulnerabilities with ownership verification
+- [ ] Add input validation and sanitization for forms
+- [ ] Implement CSRF protection for form submissions
+- [ ] Improve error handling to prevent information disclosure
+
+---
+
+## 🔜 Next Steps
+
+The next task is to **fix the vulnerable share functionality**.  
+This will involve:
+- Reviewing current share logic.
+- Adding validation and authorization checks.
+- Ensuring sensitive tokens/links are not exposed.
+
+---
+
+## 🚀 Getting Started
+
+1. Clone the repo
+2. Install dependencies:
+   ```bash
+   npm install

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "./lib/context/auth-context";
+import CSRFTokenProvider from "./components/CSRFTokenProvider";
+import { Toaster } from "@/components/ui/sonner";
+import { validateClientEnvVars } from "./lib/utils/env-validation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,12 +26,21 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Validate client environment variables
+  if (typeof window !== 'undefined') {
+    validateClientEnvVars();
+  }
+  
   return (
     <html lang="en">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <CSRFTokenProvider />
+          <Toaster />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

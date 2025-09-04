@@ -21,13 +21,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.push("/login");
+      // Create a URL with the current path as the redirect parameter
+      const currentPath = window.location.pathname;
+      const searchParams = new URLSearchParams(window.location.search);
+      const loginUrl = `/login?redirect=${encodeURIComponent(currentPath + (searchParams.toString() ? '?' + searchParams.toString() : ''))}`;      
+      router.push(loginUrl);
     }
   }, [user, loading, router]);
 
   const handleSignOut = async () => {
     await signOut();
-    router.push("/login");
+    // The signOut function in auth-context.tsx now handles the redirect
   };
 
   if (loading) {

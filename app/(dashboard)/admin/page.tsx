@@ -11,6 +11,9 @@ import {
 } from "@/components/ui/card";
 import { deletePoll } from "@/app/lib/actions/poll-actions";
 import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
+import { isAdmin } from "@/app/lib/utils/auth-utils";
+import { toast } from "sonner";
 
 interface Poll {
   id: string;
@@ -24,10 +27,23 @@ export default function AdminPage() {
   const [polls, setPolls] = useState<Poll[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
+  const router = useRouter();
 
   useEffect(() => {
-    fetchAllPolls();
-  }, []);
+    const checkAdminAccess = async () => {
+      const adminStatus = await isAdmin();
+      if (!adminStatus) {
+        toast.error("Unauthorized: Admin access required");
+        router.push("/polls");
+        return;
+      }
+      setIsAuthorized(true);
+      fetchAllPolls();
+    };
+    
+    checkAdminAccess();
+  }, [router]);
 
   const fetchAllPolls = async () => {
     const supabase = createClient();
@@ -56,6 +72,10 @@ export default function AdminPage() {
 
   if (loading) {
     return <div className="p-6">Loading all polls...</div>;
+  }
+  
+  if (!isAuthorized) {
+    return null; // Don't render anything if not authorized
   }
 
   return (

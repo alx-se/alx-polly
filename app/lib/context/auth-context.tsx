@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Session, User } from '@supabase/supabase-js';
+import { authConfig } from '@/app/lib/config/security-config';
+import { useRouter } from 'next/navigation';
 
 const AuthContext = createContext<{ 
   session: Session | null;
@@ -18,6 +20,7 @@ const AuthContext = createContext<{
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +56,32 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [supabase]);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      // Use the secure logout API route
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (response.ok) {
+        // Let the server handle the redirect
+        const data = await response.json();
+        if (data.redirectUrl) {
+          window.location.href = data.redirectUrl;
+        }
+      } else {
+        // Fallback to client-side signOut if the API call fails
+        await supabase.auth.signOut();
+        router.push(authConfig.redirects.afterLogout);
+      }
+    } catch (error) {
+      console.error('Error signing out:', error);
+      // Fallback to client-side signOut
+      await supabase.auth.signOut();
+      router.push(authConfig.redirects.afterLogout);
+    }
   };
 
   console.log('AuthContext: user', user);

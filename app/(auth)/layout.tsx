@@ -10,7 +10,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && user) {
-      router.push('/polls');
+      // Get the redirect URL from query parameters and validate it
+      const params = new URLSearchParams(window.location.search);
+      const redirectTo = params.get('redirect');
+      const { getSafeRedirectUrl } = require('@/app/lib/utils/redirect-utils');
+      const safeRedirectUrl = getSafeRedirectUrl(redirectTo, '/polls');
+      
+      // Use router.push for client-side navigation
+      router.push(safeRedirectUrl);
     }
   }, [user, loading, router]);
 

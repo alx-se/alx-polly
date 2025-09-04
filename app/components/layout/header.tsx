@@ -95,7 +95,9 @@ export function Header({ user }: HeaderProps) {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem>
-                    <Link href="/login" className="w-full">Logout</Link>
+                    <form action="/api/auth/logout" method="post" className="w-full">
+                      <button type="submit" className="w-full text-left">Logout</button>
+                    </form>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
