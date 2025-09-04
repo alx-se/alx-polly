@@ -50,13 +50,5 @@ export interface CreatePollFormData {
   endDate?: string;
 }
 
-export interface LoginFormData {
-  email: string;
-  password: string;
-}
-
-export interface RegisterFormData {
-  name: string;
-  email: string;
-  password: string;
-}
+// Login and Register form types are now defined in /validations/auth.ts
+// and generated from Zod schemas for better type safety and validation
