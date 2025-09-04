@@ -9,8 +9,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { deletePoll } from "@/app/lib/actions/poll-actions";
-import { createClient } from "@/lib/supabase/client";
+import { adminDeletePoll, getAllPolls, getPollStatistics } from "@/app/lib/actions/admin-actions";
+import { useAuth } from "@/app/lib/context/auth-context";
+import { useRouter } from "next/navigation";
 
 interface Poll {
   id: string;
@@ -20,32 +21,53 @@ interface Poll {
   options: string[];
 }
 
+// Admin user IDs - in production, this should be stored in the database
+const ADMIN_USER_IDS = [
+  "admin-user-id-1", // Replace with actual admin user IDs
+  "admin-user-id-2"
+];
+
 export default function AdminPage() {
   const [polls, setPolls] = useState<Poll[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [stats, setStats] = useState<any>(null);
+  const { user } = useAuth();
+  const router = useRouter();
 
   useEffect(() => {
-    fetchAllPolls();
-  }, []);
+    // Check if user is authorized to access admin panel
+    if (user && ADMIN_USER_IDS.includes(user.id)) {
+      setIsAuthorized(true);
+      fetchAllPolls();
+      fetchStatistics();
+    } else {
+      setIsAuthorized(false);
+      setLoading(false);
+    }
+  }, [user]);
 
   const fetchAllPolls = async () => {
-    const supabase = createClient();
-
-    const { data, error } = await supabase
-      .from("polls")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (!error && data) {
-      setPolls(data);
+    const { polls: fetchedPolls, error } = await getAllPolls();
+    
+    if (!error && fetchedPolls) {
+      setPolls(fetchedPolls);
     }
     setLoading(false);
   };
 
+  const fetchStatistics = async () => {
+    const { stats: fetchedStats, error } = await getPollStatistics();
+    
+    if (!error && fetchedStats) {
+      setStats(fetchedStats);
+    }
+  };
+
   const handleDelete = async (pollId: string) => {
     setDeleteLoading(pollId);
-    const result = await deletePoll(pollId);
+    const result = await adminDeletePoll(pollId);
 
     if (!result.error) {
       setPolls(polls.filter((poll) => poll.id !== pollId));
@@ -53,6 +75,23 @@ export default function AdminPage() {
 
     setDeleteLoading(null);
   };
+
+  // Show unauthorized access message
+  if (!isAuthorized) {
+    return (
+      <div className="p-6">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-red-600 mb-4">Access Denied</h1>
+          <p className="text-gray-600 mb-4">
+            You do not have permission to access the admin panel.
+          </p>
+          <Button onClick={() => router.push("/polls")}>
+            Return to Polls
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return <div className="p-6">Loading all polls...</div>;
@@ -67,6 +106,42 @@ export default function AdminPage() {
         </p>
       </div>
 
+      {/* Statistics Cards */}
+      {stats && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-gray-600">
+                Total Polls
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.totalPolls}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-gray-600">
+                Total Votes
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.totalVotes}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-gray-600">
+                Total Users
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.totalUsers}</div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       <div className="grid gap-4">
         {polls.map((poll) => (
           <Card key={poll.id} className="border-l-4 border-l-blue-500">
@@ -77,20 +152,11 @@ export default function AdminPage() {
                   <CardDescription>
                     <div className="space-y-1 mt-2">
                       <div>
-                        Poll ID:{" "}
-                        <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono">
-                          {poll.id}
-                        </code>
-                      </div>
-                      <div>
-                        Owner ID:{" "}
-                        <code className="bg-gray-100 px-2 py-1 rounded text-sm font-mono">
-                          {poll.user_id}
-                        </code>
-                      </div>
-                      <div>
                         Created:{" "}
                         {new Date(poll.created_at).toLocaleDateString()}
+                      </div>
+                      <div>
+                        Options: {poll.options.length}
                       </div>
                     </div>
                   </CardDescription>
