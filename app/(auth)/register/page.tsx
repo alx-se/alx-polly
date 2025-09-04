@@ -22,13 +22,52 @@ export default function RegisterPage() {
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirmPassword') as string;
 
+    // Input validation
+    if (!name || name.trim().length < 2) {
+      setError('Name must be at least 2 characters');
+      setLoading(false);
+      return;
+    }
+
+    if (!email || !email.trim()) {
+      setError('Email is required');
+      setLoading(false);
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError('Please enter a valid email address');
+      setLoading(false);
+      return;
+    }
+
+    if (!password || password.length < 6) {
+      setError('Password must be at least 6 characters');
+      setLoading(false);
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       setLoading(false);
       return;
     }
 
-    const result = await register({ name, email, password });
+    // Check for common weak passwords
+    const weakPasswords = ['password', '123456', 'qwerty', 'abc123'];
+    if (weakPasswords.includes(password.toLowerCase())) {
+      setError('Password is too weak. Please choose a stronger password.');
+      setLoading(false);
+      return;
+    }
+
+    const result = await register({ 
+      name: name.trim(), 
+      email: email.trim(), 
+      password 
+    });
 
     if (result?.error) {
       setError(result.error);

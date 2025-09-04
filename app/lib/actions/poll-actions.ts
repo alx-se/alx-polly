@@ -10,8 +10,36 @@ export async function createPoll(formData: FormData) {
   const question = formData.get("question") as string;
   const options = formData.getAll("options").filter(Boolean) as string[];
 
-  if (!question || options.length < 2) {
-    return { error: "Please provide a question and at least two options." };
+  // Input validation and sanitization
+  if (!question || question.trim().length === 0) {
+    return { error: "Question is required." };
+  }
+  
+  if (question.length > 500) {
+    return { error: "Question must be 500 characters or less." };
+  }
+
+  if (options.length < 2) {
+    return { error: "At least two options are required." };
+  }
+
+  if (options.length > 10) {
+    return { error: "Maximum 10 options allowed." };
+  }
+
+  // Sanitize and validate options
+  const sanitizedOptions = options
+    .map(opt => opt.trim())
+    .filter(opt => opt.length > 0 && opt.length <= 200);
+
+  if (sanitizedOptions.length !== options.length) {
+    return { error: "All options must be between 1 and 200 characters." };
+  }
+
+  // Check for duplicate options
+  const uniqueOptions = new Set(sanitizedOptions);
+  if (uniqueOptions.size !== sanitizedOptions.length) {
+    return { error: "Duplicate options are not allowed." };
   }
 
   // Get user from session
@@ -29,8 +57,8 @@ export async function createPoll(formData: FormData) {
   const { error } = await supabase.from("polls").insert([
     {
       user_id: user.id,
-      question,
-      options,
+      question: question.trim(),
+      options: sanitizedOptions,
     },
   ]);
 
@@ -80,8 +108,34 @@ export async function submitVote(pollId: string, optionIndex: number) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Optionally require login to vote
-  // if (!user) return { error: 'You must be logged in to vote.' };
+  // Check if user has already voted on this poll
+  if (user) {
+    const { data: existingVote } = await supabase
+      .from("votes")
+      .select("id")
+      .eq("poll_id", pollId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (existingVote) {
+      return { error: "You have already voted on this poll." };
+    }
+  }
+
+  // Validate poll exists and option index is valid
+  const { data: poll, error: pollError } = await supabase
+    .from("polls")
+    .select("options")
+    .eq("id", pollId)
+    .single();
+
+  if (pollError || !poll) {
+    return { error: "Poll not found." };
+  }
+
+  if (optionIndex < 0 || optionIndex >= poll.options.length) {
+    return { error: "Invalid option selected." };
+  }
 
   const { error } = await supabase.from("votes").insert([
     {
@@ -98,7 +152,26 @@ export async function submitVote(pollId: string, optionIndex: number) {
 // DELETE POLL
 export async function deletePoll(id: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("polls").delete().eq("id", id);
+  
+  // Get user from session
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError) {
+    return { error: userError.message };
+  }
+  if (!user) {
+    return { error: "You must be logged in to delete a poll." };
+  }
+
+  // Only allow deleting polls owned by the user
+  const { error } = await supabase
+    .from("polls")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+    
   if (error) return { error: error.message };
   revalidatePath("/polls");
   return { error: null };
@@ -111,8 +184,36 @@ export async function updatePoll(pollId: string, formData: FormData) {
   const question = formData.get("question") as string;
   const options = formData.getAll("options").filter(Boolean) as string[];
 
-  if (!question || options.length < 2) {
-    return { error: "Please provide a question and at least two options." };
+  // Input validation and sanitization
+  if (!question || question.trim().length === 0) {
+    return { error: "Question is required." };
+  }
+  
+  if (question.length > 500) {
+    return { error: "Question must be 500 characters or less." };
+  }
+
+  if (options.length < 2) {
+    return { error: "At least two options are required." };
+  }
+
+  if (options.length > 10) {
+    return { error: "Maximum 10 options allowed." };
+  }
+
+  // Sanitize and validate options
+  const sanitizedOptions = options
+    .map(opt => opt.trim())
+    .filter(opt => opt.length > 0 && opt.length <= 200);
+
+  if (sanitizedOptions.length !== options.length) {
+    return { error: "All options must be between 1 and 200 characters." };
+  }
+
+  // Check for duplicate options
+  const uniqueOptions = new Set(sanitizedOptions);
+  if (uniqueOptions.size !== sanitizedOptions.length) {
+    return { error: "Duplicate options are not allowed." };
   }
 
   // Get user from session
@@ -130,7 +231,7 @@ export async function updatePoll(pollId: string, formData: FormData) {
   // Only allow updating polls owned by the user
   const { error } = await supabase
     .from("polls")
-    .update({ question, options })
+    .update({ question: question.trim(), options: sanitizedOptions })
     .eq("id", pollId)
     .eq("user_id", user.id);
 
