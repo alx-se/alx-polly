@@ -1,16 +1,30 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useMemo,
+} from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Session, User } from '@supabase/supabase-js';
+import { z } from 'zod';
 
-const AuthContext = createContext<{ 
+// Runtime validation for user object
+const UserSchema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+  // Add more fields if needed (e.g., role, metadata)
+});
+
+const AuthContext = createContext<{
   session: Session | null;
   user: User | null;
   signOut: () => void;
   loading: boolean;
-}>({ 
-  session: null, 
+}>({
+  session: null,
   user: null,
   signOut: () => {},
   loading: true,
@@ -24,27 +38,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     let mounted = true;
-    const getUser = async () => {
-      const { data, error } = await supabase.auth.getUser();
-      if (error) {
-        console.error('Error fetching user:', error);
-      }
-      if (mounted) {
-        setUser(data.user ?? null);
-        setSession(null);
-        setLoading(false);
-        console.log('AuthContext: Initial user loaded', data.user);
+
+    const loadSessionAndUser = async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const { data: userData, error } = await supabase.auth.getUser();
+
+        if (error) {
+          console.error('AuthProvider: Failed to fetch user', error);
+        }
+
+        const validUser = userData.user && UserSchema.safeParse(userData.user).success
+          ? userData.user
+          : null;
+
+        if (mounted) {
+          setSession(sessionData.session ?? null);
+          setUser(validUser);
+          setLoading(false);
+          console.log('AuthProvider: Initial user loaded', validUser);
+        }
+      } catch (err) {
+        console.error('AuthProvider: Unexpected error', err);
+        if (mounted) {
+          setSession(null);
+          setUser(null);
+          setLoading(false);
+        }
       }
     };
 
-    getUser();
+    loadSessionAndUser();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      // Do not set loading to false here, only after initial load
-      console.log('AuthContext: Auth state changed', _event, session, session?.user);
-    });
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => {
+        const validUser = newSession?.user && UserSchema.safeParse(newSession.user).success
+          ? newSession.user
+          : null;
+
+        setSession(newSession ?? null);
+        setUser(validUser);
+        console.log('AuthProvider: Auth state changed', _event, newSession);
+      }
+    );
 
     return () => {
       mounted = false;
@@ -53,10 +89,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [supabase]);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.error('AuthProvider: Sign-out failed', err);
+    }
   };
 
-  console.log('AuthContext: user', user);
   return (
     <AuthContext.Provider value={{ session, user, signOut, loading }}>
       {children}
