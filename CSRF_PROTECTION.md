@@ -278,3 +278,4 @@ The CSRF protection works seamlessly with:
 **CSRF protection is now active and securing all forms and server actions!** 🛡️
 
 Your application is protected against cross-site request forgery attacks with industry-standard security measures.
+

@@ -167,3 +167,4 @@ Rate limits can be easily adjusted by modifying the `RATE_LIMITS` configuration 
 ---
 
 **Rate limiting is now active and protecting your authentication endpoints!** 🛡️
+

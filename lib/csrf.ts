@@ -229,3 +229,4 @@ export function isCSRFProtectionEnabled(): boolean {
 export function getCSRFTokenExpiration(): number {
   return CSRF_CONFIG.EXPIRES_IN;
 }
+
