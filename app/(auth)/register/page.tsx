@@ -12,29 +12,45 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Password strength validation (min 8 chars, 1 uppercase, 1 number, 1 special char)
+  const isValidPassword = (password: string) => {
+    return /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[!@#$%^&*]).{8,}$/.test(password);
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
     setError(null);
+
     const formData = new FormData(event.currentTarget);
-    const name = formData.get('name') as string;
-    const email = formData.get('email') as string;
+    const name = (formData.get('name') as string).replace(/[^a-zA-Z0-9 ]/g, ''); // Sanitize name input
+    const email = (formData.get('email') as string).toLowerCase().trim(); // Clean and standardize email
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirmPassword') as string;
 
+    // Password match and strength validation
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       setLoading(false);
       return;
     }
 
-    const result = await register({ name, email, password });
+    if (!isValidPassword(password)) {
+      setError('Password must be at least 8 characters long, include an uppercase letter, a number, and a special character.');
+      setLoading(false);
+      return;
+    }
+
+    // Placeholder for CSRF Token (make sure to include this token from the server in your form)
+    const csrfToken = ''; // Fetch CSRF token securely here if applicable
+
+    const result = await register({ name, email, password, csrfToken });
 
     if (result?.error) {
-      setError(result.error);
+      setError('An error occurred during registration, please try again later.');
       setLoading(false);
     } else {
-      window.location.href = '/polls'; // Full reload to pick up session
+      window.location.href = '/polls'; // Redirect safely to the polls page
     }
   };
 
