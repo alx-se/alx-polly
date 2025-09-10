@@ -4,7 +4,7 @@ export interface User {
   name: string;
   email: string;
   image?: string;
-  createdAt: Date;
+  createdAt: string; // ISO string only
   updatedAt: Date;
 }
 
@@ -21,7 +21,7 @@ export interface Poll {
   description?: string;
   options: PollOption[];
   createdBy: string; // User ID
-  createdAt: Date;
+  createdAt: string; // ISO string only
   updatedAt: Date;
   endDate?: Date;
   settings: PollSettings;
@@ -38,7 +38,7 @@ export interface Vote {
   pollId: string;
   optionId: string;
   userId?: string; // Optional if anonymous voting is allowed
-  createdAt: Date;
+  createdAt: string; // ISO string only
 }
 
 // Form types
@@ -50,13 +50,5 @@ export interface CreatePollFormData {
   endDate?: string;
 }
 
-export interface LoginFormData {
-  email: string;
-  password: string;
-}
-
-export interface RegisterFormData {
-  name: string;
-  email: string;
-  password: string;
-}
+// Login and Register form types are now defined in /validations/auth.ts
+// and generated from Zod schemas for better type safety and validation
