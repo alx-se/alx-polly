@@ -1,23 +1,20 @@
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Poll } from '@/app/lib/types';
+
+
+import type { Poll } from '@/app/lib/types';
 
 interface PollCardProps {
-  poll: {
-    id: string;
-    title: string;
-    description?: string;
-    options: any[];
+  poll: Omit<Poll, 'createdAt'> & {
     votes?: number;
-    createdAt: string | Date;
+    createdAt: string; // ISO string only
   };
 }
 
 export function PollCard({ poll }: PollCardProps) {
-  const totalVotes = poll.votes || poll.options.reduce((sum, option) => sum + (option.votes || 0), 0);
-  const formattedDate = typeof poll.createdAt === 'string' 
-    ? new Date(poll.createdAt).toLocaleDateString() 
-    : poll.createdAt.toLocaleDateString();
+  const totalVotes = poll.votes ?? poll.options.reduce((sum, option) => sum + (option.votes ?? 0), 0);
+  // Always expect poll.createdAt as ISO string, parse to Date for display
+  const formattedDate = new Date(poll.createdAt).toLocaleDateString();
 
   return (
     <Link href={`/polls/${poll.id}`} className="group block h-full">

@@ -4,7 +4,7 @@ export interface User {
   name: string;
   email: string;
   image?: string;
-  createdAt: Date;
+  createdAt: string; // ISO string only
   updatedAt: Date;
 }
 
@@ -21,7 +21,7 @@ export interface Poll {
   description?: string;
   options: PollOption[];
   createdBy: string; // User ID
-  createdAt: Date;
+  createdAt: string; // ISO string only
   updatedAt: Date;
   endDate?: Date;
   settings: PollSettings;
@@ -38,7 +38,7 @@ export interface Vote {
   pollId: string;
   optionId: string;
   userId?: string; // Optional if anonymous voting is allowed
-  createdAt: Date;
+  createdAt: string; // ISO string only
 }
 
 // Form types

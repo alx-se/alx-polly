@@ -28,7 +28,7 @@ const mockPoll = {
     { id: "5", text: "Go", votes: 2 },
   ],
   totalVotes: 42,
-  createdAt: "2023-10-15",
+  createdAt: "2023-10-15T00:00:00.000Z", // ISO string
   createdBy: "John Doe",
 };
 
@@ -188,7 +188,7 @@ export default function PollDetailPage({ params }: { params: { id: string } }) {
         <CardFooter className="text-sm text-slate-500 flex justify-between">
           <span>Created by {poll.createdBy}</span>
           <span>
-            Created on {new Date(poll.createdAt).toLocaleDateString()}
+            Created on {new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(poll.createdAt))}
           </span>
         </CardFooter>
       </Card>
