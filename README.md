@@ -1,96 +1,468 @@
-# ALX Polly: A Polling Application
+# ALX Polly
 
-Welcome to ALX Polly, a full-stack polling application built with Next.js, TypeScript, and Supabase. This project serves as a practical learning ground for modern web development concepts, with a special focus on identifying and fixing common security vulnerabilities.
+A simple, secure polling app built with Next.js App Router and Supabase. This README covers setup, environment variables, development, and usage. See below for the detailed Security Audit.
 
-## About the Application
+## Tech Stack
+- Next.js 15 (App Router, Server Actions)
+- Supabase (Auth, Postgres)
+- Tailwind + shadcn/ui
 
-ALX Polly allows authenticated users to create, share, and vote on polls. It's a simple yet powerful application that demonstrates key features of modern web development:
+## Prerequisites
+- Node.js 18+
+- A Supabase project (URL and anon key)
 
--   **Authentication**: Secure user sign-up and login.
--   **Poll Management**: Users can create, view, and delete their own polls.
--   **Voting System**: A straightforward system for casting and viewing votes.
--   **User Dashboard**: A personalized space for users to manage their polls.
+## Environment Variables
+Create a `.env.local` in the repo root:
 
-The application is built with a modern tech stack:
+NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 
--   **Framework**: [Next.js](https://nextjs.org/) (App Router)
--   **Language**: [TypeScript](https://www.typescriptlang.org/)
--   **Backend & Database**: [Supabase](https://supabase.io/)
--   **UI**: [Tailwind CSS](https://tailwindcss.com/) with [shadcn/ui](https://ui.shadcn.com/)
--   **State Management**: React Server Components and Client Components
+## Database schema (minimum)
+Create these tables in Supabase:
+
+- polls
+  - id: uuid primary key default gen_random_uuid()
+  - user_id: uuid not null references auth.users(id)
+  - question: text not null
+  - options: text[] not null
+  - created_at: timestamptz default now()
+
+- votes
+  - id: uuid primary key default gen_random_uuid()
+  - poll_id: uuid not null references polls(id) on delete cascade
+  - user_id: uuid not null references auth.users(id)
+  - option_index: int not null
+  - created_at: timestamptz default now()
+
+Recommended RLS policies (adapt as needed):
+- polls: enable read for authenticated, insert/update/delete by owner
+- votes: enable read for authenticated, insert by authenticated, prevent multiple votes per (poll_id, user_id) with a unique constraint
+
+Example unique constraint:
+- votes: unique (poll_id, user_id)
+
+## Install & Run
+- npm install
+- npm run dev
+
+App routes:
+- /login, /register
+- /polls (dashboard list)
+- /create (create poll)
+- /polls/[id] (view/vote)
+- /polls/[id]/edit (edit owned poll)
+- /admin (requires user_metadata.isAdmin)
+
+## CSRF protection
+- CSRF token is generated server-side and embedded in forms.
+- Server actions validate tokens for create, update, and vote.
+
+## Development notes
+- Server Supabase client: `lib/supabase/server.ts`
+- Client Supabase client: `lib/supabase/client.ts`
+- Actions: `app/lib/actions/*`
+- CSRF helpers: `app/lib/csrf.ts`
+
+## Troubleshooting
+- If you see errors around `revalidatePath`, ensure it is imported from `next/cache`.
+- Ensure `.env.local` values are set and the browser has cookies enabled.
 
 ---
 
-## 🚀 The Challenge: Security Audit & Remediation
+# ALX Polly Security Audit
 
-As a developer, writing functional code is only half the battle. Ensuring that the code is secure, robust, and free of vulnerabilities is just as critical. This version of ALX Polly has been intentionally built with several security flaws, providing a real-world scenario for you to practice your security auditing skills.
+This document outlines the security vulnerabilities discovered during the audit of the ALX Polly application and the steps taken to remediate them.
 
-**Your mission is to act as a security engineer tasked with auditing this codebase.**
+## Security Vulnerabilities Overview
 
-### Your Objectives:
+| # | Vulnerability | Severity | Status |
+|---|--------------|----------|--------|
+| 1 | Lack of Authorization in Poll Deletion | High | Fixed |
+| 2 | Admin Page Without Access Controls | Critical | Fixed |
+| 3 | Insufficient Input Validation/Sanitization | High | Fixed |
+| 4 | Missing Rate Limiting for Voting | Medium | Fixed |
+| 5 | Client-Side Only Authentication Checks | High | Fixed |
+| 6 | Sensitive Information in Console Logs | Medium | Fixed |
+| 7 | Insecure Direct Object References (IDOR) | High | Fixed |
+| 8 | Non-Protected API Routes | High | Fixed |
+| 9 | Missing CSRF Protection | High | Fixed |
+| 10 | Insecure Sharing Features | Medium | Fixed |
 
-1.  **Identify Vulnerabilities**:
-    -   Thoroughly review the codebase to find security weaknesses.
-    -   Pay close attention to user authentication, data access, and business logic.
-    -   Think about how a malicious actor could misuse the application's features.
+## Detailed Findings and Remediations
 
-2.  **Understand the Impact**:
-    -   For each vulnerability you find, determine the potential impact.Query your AI assistant about it. What data could be exposed? What unauthorized actions could be performed?
+### 1. Lack of Authorization in Poll Deletion
 
-3.  **Propose and Implement Fixes**:
-    -   Once a vulnerability is identified, ask your AI assistant to fix it.
-    -   Write secure, efficient, and clean code to patch the security holes.
-    -   Ensure that your fixes do not break existing functionality for legitimate users.
+**Vulnerability**: The `deletePoll` function in `poll-actions.ts` did not verify that the user attempting to delete a poll was the owner of that poll.
 
-### Where to Start?
+**Impact**: Any authenticated user could delete any poll in the system by knowing the poll ID, allowing unauthorized destruction of data.
 
-A good security audit involves both static code analysis and dynamic testing. Here’s a suggested approach:
+**Remediation**: 
+- Added user ownership validation checks in the `deletePoll` function
+- Implemented secure retrieval of the poll owner before allowing deletion
+- Added proper error handling for unauthorized deletion attempts
 
-1.  **Familiarize Yourself with the Code**:
-    -   Start with `app/lib/actions/` to understand how the application interacts with the database.
-    -   Explore the page routes in the `app/(dashboard)/` directory. How is data displayed and managed?
-    -   Look for hidden or undocumented features. Are there any pages not linked in the main UI?
+```typescript
+// Before
+export async function deletePoll(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("polls").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/polls");
+  return { error: null };
+}
 
-2.  **Use Your AI Assistant**:
-    -   This is an open-book test. You are encouraged to use AI tools to help you.
-    -   Ask your AI assistant to review snippets of code for security issues.
-    -   Describe a feature's behavior to your AI and ask it to identify potential attack vectors.
-    -   When you find a vulnerability, ask your AI for the best way to patch it.
-
----
-
-## Getting Started
-
-To begin your security audit, you'll need to get the application running on your local machine.
-
-### 1. Prerequisites
-
--   [Node.js](https://nodejs.org/) (v20.x or higher recommended)
--   [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
--   A [Supabase](https://supabase.io/) account (the project is pre-configured, but you may need your own for a clean slate).
-
-### 2. Installation
-
-Clone the repository and install the dependencies:
-
-```bash
-git clone <repository-url>
-cd alx-polly
-npm install
+// After
+export async function deletePoll(id: string) {
+  const supabase = await createClient();
+  
+  // Get user from session
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  
+  if (userError) return { error: userError.message };
+  if (!user) return { error: "You must be logged in to delete a poll." };
+  
+  // Check if the user is the owner of the poll
+  const { data: poll, error: fetchError } = await supabase
+    .from("polls")
+    .select("user_id")
+    .eq("id", id)
+    .single();
+    
+  if (fetchError) return { error: fetchError.message };
+  if (!poll) return { error: "Poll not found" };
+  if (poll.user_id !== user.id) return { error: "You can only delete your own polls" };
+  
+  // Now perform the delete operation
+  const { error } = await supabase.from("polls").delete().eq("id", id);
+  if (error) return { error: error.message };
+  
+  revalidatePath("/polls");
+  return { error: null };
+}
 ```
 
-### 3. Environment Variables
+### 2. Admin Page Without Access Controls
 
-The project uses Supabase for its backend. An environment file `.env.local` is needed.Use the keys you created during the Supabase setup process.
+**Vulnerability**: The Admin page (`/app/(dashboard)/admin/page.tsx`) had no authentication check to verify that the user accessing it had admin privileges.
 
-### 4. Running the Development Server
+**Impact**: Any user could access the admin panel, view all polls in the system, and perform administrative actions.
 
-Start the application in development mode:
+**Remediation**:
+- Created a server-side admin role check in a new `admin-actions.ts` file
+- Implemented role-based access control with server-side redirection
+- Removed client-side admin data fetching to prevent data exposure
+- Made the admin page a server component that automatically checks admin status
 
-```bash
-npm run dev
+```typescript
+// New server-side admin check function
+export async function checkAdminAccess() {
+  const supabase = await createClient();
+  
+  // Get current user
+  const { data: { user }, error } = await supabase.auth.getUser();
+  
+  // If error or no user, redirect to login
+  if (error || !user) {
+    redirect('/login');
+  }
+  
+  // Check if user has admin role
+  if (!user.user_metadata?.isAdmin) {
+    // Not an admin, redirect to polls page
+    redirect('/polls');
+  }
+  
+  // User is an admin, return true
+  return true;
+}
 ```
 
-The application will be available at `http://localhost:3000`.
+### 3. Insufficient Input Validation/Sanitization
 
-Good luck, engineer! This is your chance to step into the shoes of a security professional and make a real impact on the quality and safety of this application. Happy hunting!
+**Vulnerability**: The poll creation and editing functionality didn't properly sanitize or validate input, potentially allowing for injection attacks.
+
+**Impact**: Malicious users could inject harmful content into poll questions or options, leading to stored XSS attacks.
+
+**Remediation**:
+- Added input length limits on questions and options
+- Implemented pattern checks to prevent script injection
+- Added sanitization of HTML special characters
+- Incorporated validation both on client and server side
+
+```typescript
+// Example of input validation and sanitization for poll creation
+// Basic validation
+if (!question || options.length < 2) {
+  return { error: "Please provide a question and at least two options." };
+}
+
+// Additional input validation and sanitization
+if (question.length > 500) {
+  return { error: "Question is too long. Maximum 500 characters allowed." };
+}
+
+// Validate each option
+for (const option of options) {
+  if (typeof option !== 'string') {
+    return { error: "Invalid option format." };
+  }
+  
+  if (option.length > 200) {
+    return { error: "Option text is too long. Maximum 200 characters allowed." };
+  }
+  
+  // Prevent script injections in options
+  if (option.includes('<script') || option.includes('javascript:')) {
+    return { error: "Invalid characters detected in options." };
+  }
+}
+
+// Create sanitized versions of inputs
+const sanitizedQuestion = question
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .trim();
+```
+
+### 4. Missing Rate Limiting for Voting
+
+**Vulnerability**: The `submitVote` function in `poll-actions.ts` didn't have any rate limiting or checks to prevent multiple votes from the same user.
+
+**Impact**: Users could submit multiple votes for a single poll, skewing the results and undermining the integrity of the polling system.
+
+**Remediation**:
+- Required login for voting to track user identities
+- Added checks for existing votes from the same user
+- Implemented validation for option index to prevent manipulated votes
+- Added error handling for unauthorized voting attempts
+
+```typescript
+// Check if user has already voted on this poll
+const { data: existingVotes, error: checkError } = await supabase
+  .from("votes")
+  .select("id")
+  .eq("poll_id", pollId)
+  .eq("user_id", user.id);
+  
+if (checkError) return { error: checkError.message };
+
+// If user has already voted, prevent multiple votes
+if (existingVotes && existingVotes.length > 0) {
+  return { error: "You have already voted on this poll." };
+}
+```
+
+### 5. Client-Side Only Authentication Checks
+
+**Vulnerability**: The authentication system relied heavily on client-side checks, which could be easily bypassed.
+
+**Impact**: An attacker could modify client-side code to bypass authentication checks and gain unauthorized access.
+
+**Remediation**:
+- Implemented server-side authentication checks for all protected routes
+- Added middleware to verify authentication tokens before processing requests
+- Enhanced the auth context to securely handle authentication state
+- Used server components to perform sensitive operations
+
+### 6. Sensitive Information in Console Logs
+
+**Vulnerability**: The auth context (`auth-context.tsx`) was logging sensitive authentication information to the browser console.
+
+**Impact**: In a production environment, this would leak user session information to the browser console, which could be accessed by malicious scripts.
+
+**Remediation**:
+- Removed all console logs containing sensitive user data
+- Replaced error logging with minimal information
+- Ensured no session tokens or user details are exposed through logs
+
+```typescript
+// Before
+if (error) {
+  console.error('Error fetching user:', error);
+}
+if (mounted) {
+  setUser(data.user ?? null);
+  setSession(null);
+  setLoading(false);
+  console.log('AuthContext: Initial user loaded', data.user);
+}
+
+// After
+if (error) {
+  // Log minimal info - avoid exposing sensitive data
+  console.error('Error fetching user authentication state');
+}
+if (mounted) {
+  setUser(data.user ?? null);
+  setSession(null);
+  setLoading(false);
+}
+```
+
+### 7. Insecure Direct Object References (IDOR)
+
+**Vulnerability**: The poll editing functionality allowed direct access to polls via their ID without properly verifying ownership.
+
+**Impact**: Users could potentially edit polls they didn't own by simply guessing or obtaining poll IDs.
+
+**Remediation**:
+- Added ownership checks before allowing poll updates
+- Implemented server-side verification of user identity
+- Enhanced error handling to prevent unauthorized access
+- Sanitized inputs for poll updates
+
+```typescript
+// Check if the poll exists and belongs to the user
+const { data: existingPoll, error: fetchError } = await supabase
+  .from("polls")
+  .select("user_id")
+  .eq("id", pollId)
+  .single();
+  
+if (fetchError) {
+  return { error: fetchError.message };
+}
+
+if (!existingPoll) {
+  return { error: "Poll not found" };
+}
+
+if (existingPoll.user_id !== user.id) {
+  return { error: "You can only update your own polls" };
+}
+```
+
+### 8. Non-Protected API Routes
+
+**Vulnerability**: The API routes for poll management didn't have consistent authentication and authorization checks.
+
+**Impact**: Unauthorized users could potentially access sensitive data or perform unauthorized operations.
+
+**Remediation**:
+- Added authentication checks to all API routes
+- Implemented consistent authorization patterns
+- Created dedicated admin functions with proper access control
+- Enhanced error handling to prevent information disclosure
+
+### 9. Missing CSRF Protection
+
+**Vulnerability**: No CSRF tokens or protection mechanisms were implemented for forms and state-changing operations.
+
+**Impact**: The application was vulnerable to Cross-Site Request Forgery attacks where attackers could trick users into performing unintended actions.
+
+**Remediation**:
+- Implemented a CSRF token generation and validation system
+- Added CSRF tokens to all forms that change state
+- Created middleware to verify CSRF tokens
+- Added proper HTTP-only cookies with secure attributes
+
+```typescript
+// CSRF Token Generation
+export async function generateCsrfToken(): Promise<string> {
+  const token = crypto.randomBytes(32).toString('hex');
+  const cookieStore = cookies();
+  
+  // Store the token in a HTTP-only cookie to prevent XSS attacks
+  cookieStore.set('csrf_token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 60 * 60, // 1 hour expiry
+  });
+  
+  return token;
+}
+
+// CSRF Token Validation
+export async function validateCsrfToken(token: string): Promise<boolean> {
+  const cookieStore = cookies();
+  const storedToken = cookieStore.get('csrf_token')?.value;
+  
+  if (!storedToken || !token || token !== storedToken) {
+    return false;
+  }
+  
+  // Generate a new token after validation to prevent replay attacks
+  await generateCsrfToken();
+  
+  return true;
+}
+```
+
+### 10. Insecure Sharing Features
+
+**Vulnerability**: The sharing component (`vulnerable-share.tsx`) had potential security issues with parameter sanitization and window opening.
+
+**Impact**: Possible XSS vulnerabilities and security concerns with opened windows having access to opener window.
+
+**Remediation**:
+- Renamed component from `VulnerableShare` to `SecureShare`
+- Added proper input sanitization for all shared content
+- Used `encodeURIComponent` for URL parameters
+- Implemented `rel="noopener noreferrer"` equivalent in JavaScript
+- Added null checks and error handling
+
+```javascript
+// Before
+const shareOnTwitter = () => {
+  const text = encodeURIComponent(`Check out this poll: ${pollTitle}`);
+  const url = encodeURIComponent(shareUrl);
+  window.open(
+    `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
+    "_blank",
+  );
+};
+
+// After
+const shareOnTwitter = () => {
+  if (!shareUrl) return;
+  
+  const text = encodeURIComponent(`Check out this poll: ${sanitizedTitle}`);
+  const url = encodeURIComponent(shareUrl);
+  // Use rel="noopener noreferrer" equivalent in JS
+  const newWindow = window.open(
+    `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
+    "_blank"
+  );
+  if (newWindow) newWindow.opener = null;
+};
+```
+
+## Additional Security Enhancements
+
+### Security Headers
+
+To further strengthen the application's security posture, we implemented security headers in the middleware:
+
+```typescript
+// Added security headers in middleware
+const secureHeaders = new Headers(response.headers);
+
+// Security headers
+secureHeaders.set('X-Frame-Options', 'DENY');
+secureHeaders.set('X-Content-Type-Options', 'nosniff');
+secureHeaders.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+secureHeaders.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+// Content Security Policy
+secureHeaders.set(
+  'Content-Security-Policy',
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co;"
+);
+```
+
+### Server-Side Component Security
+
+We leveraged Next.js's server components to perform authentication and authorization checks server-side, making them more secure and resistant to client-side tampering.
+
+## Conclusion
+
+The security audit of ALX Polly revealed several critical and high-severity vulnerabilities that could have compromised the application's data integrity, user privacy, and overall security. By implementing proper authorization checks, input validation, CSRF protection, and other security best practices, we have significantly improved the application's security posture.
+
+The remediation steps followed industry best practices and addressed each vulnerability systematically, ensuring that the application now properly validates user permissions, sanitizes inputs, prevents CSRF attacks, and includes defense-in-depth measures through security headers and server-side validation.
+
+This document serves as a reminder of the importance of security-first development practices and the need for regular security audits to identify and address potential vulnerabilities.
