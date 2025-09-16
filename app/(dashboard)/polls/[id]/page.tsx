@@ -4,9 +4,16 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { VoteSection } from "./VoteSection";
+import { CommentsSection } from "@/app/components/comments/CommentsSection";
 
-export default async function PollDetailPage({ params }: { params: { id: string } }) {
-  const { poll, error } = await getPollById(params.id);
+export default async function PollDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const pollId = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  if (!pollId) {
+    notFound();
+  }
+  const { poll, error } = await getPollById(pollId);
 
   if (error || !poll) {
     notFound();
@@ -42,6 +49,9 @@ export default async function PollDetailPage({ params }: { params: { id: string 
           <span>Created at {new Date(poll.created_at).toLocaleDateString()}</span>
         </CardFooter>
       </Card>
+
+      {/* Comments Section */}
+      <CommentsSection pollId={poll.id} />
 
       <div className="pt-4">
         <h2 className="text-xl font-semibold mb-4">Share this poll</h2>

@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { submitVote } from '@/app/lib/actions/poll-actions';
-import { Poll, Option } from '@/app/lib/types';
+import { Poll, PollOption } from '@/app/lib/types';
 
-export function VoteSection({ poll }: { poll: Poll & { options: Option[] } }) {
+export function VoteSection({ poll }: { poll: Poll & { options: PollOption[] } }) {
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

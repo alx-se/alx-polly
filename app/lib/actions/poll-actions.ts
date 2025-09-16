@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { PollOption } from "@/app/lib/types";
 
 /**
  * Validation schemas and helpers for poll operations.
@@ -80,7 +81,10 @@ export async function createPoll(formData: FormData) {
   ]).select();
 
   if (error) {
-    return { error: error.message };
+    if (typeof error === "object" && error !== null && "message" in error) {
+      return { error: (error as { message: string }).message };
+    }
+    return { error: "An unknown error occurred." };
   }
 
   const pollId = pollData?.[0]?.id;
@@ -120,7 +124,11 @@ export async function getUserPolls({ page = 1 }: { page?: number } = {}) {
 
   const { data, error } = await supabase
     .from("polls")
-    .select("*, options(*)")
+    .select(`
+      *,
+      options(*),
+      comment_count:comments(count)
+    `)
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .range(from, to);
@@ -190,7 +198,7 @@ export async function getPollResults(id: string) {
 
   const pollWithOptionsAndVotes = {
     ...data,
-    options: data.options.map((option, index) => ({
+    options: data.options.map((option: PollOption, index: number) => ({
       ...option,
       votes: voteCounts[index] || 0,
     })),
@@ -249,7 +257,12 @@ export async function submitVote(pollId: string, optionIndex: number) {
     },
   ]);
 
-  if (error) return { error: error.message };
+  if (error) {
+    if (typeof error === "object" && error !== null && "message" in error) {
+      return { error: (error as { message: string }).message };
+    }
+    return { error: "An unknown error occurred." };
+  }
   return { error: null };
 }
 
@@ -344,7 +357,7 @@ export async function updatePoll(pollId: string, formData: FormData) {
   }
 
   if (error) {
-    return { error: error.message };
+    return { error: (error as { message: string }).message };
   }
 
   revalidatePath("/polls");

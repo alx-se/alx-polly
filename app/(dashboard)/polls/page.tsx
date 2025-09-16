@@ -9,7 +9,8 @@ import { Inbox, ArrowLeft, ArrowRight } from 'lucide-react';
  * Why: Provides an overview of the authenticated user's polls.
  * Behavior: Fetches user-owned polls via server action and renders a grid of items.
  */
-export default async function PollsPage({ searchParams }: { searchParams: { page?: string } }) {
+export default async function PollsPage(props: { searchParams: Promise<{ page?: string }> }) {
+  const searchParams = await props.searchParams;
   const page = searchParams.page ? parseInt(searchParams.page, 10) : 1;
   const { polls, error } = await getUserPolls({ page });
 

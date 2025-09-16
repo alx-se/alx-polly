@@ -1,20 +1,22 @@
 import { getPollResults } from "@/app/lib/actions/poll-actions";
+import { PollOption } from "@/app/lib/types";
 import { notFound } from "next/navigation";
 
-export default async function PollResultsPage({ params }: { params: { id: string } }) {
+export default async function PollResultsPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { poll, error } = await getPollResults(params.id);
 
   if (error || !poll) {
     notFound();
   }
 
-  const totalVotes = poll.options.reduce((acc, option) => acc + option.votes, 0);
+  const totalVotes = poll.options.reduce((acc: number, option: PollOption) => acc + option.votes, 0);
 
   return (
     <div className="container mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold mb-4">{poll.question}</h1>
       <div className="space-y-4">
-        {poll.options.map((option, index) => (
+        {poll.options.map((option: PollOption, index: number) => (
           <div key={option.id} className="border rounded-lg p-4">
             <div className="flex justify-between items-center mb-2">
               <span className="font-semibold">{option.text}</span>
