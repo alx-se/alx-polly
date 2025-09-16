@@ -14,6 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/app/lib/context/auth-context";
+import { BarChart3 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const { user, signOut, loading } = useAuth();
@@ -33,7 +35,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-slate-50">
-        <p>Loading user session...</p>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-2 text-slate-600">Loading user session...</p>
+        </div>
       </div>
     );
   }
@@ -44,26 +49,25 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="border-b bg-white sticky top-0 z-10">
+      <header className="bg-primary text-primary-foreground sticky top-0 z-10">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-          <Link href="/polls" className="text-xl font-bold text-slate-800">
+          <Link href="/polls" className="text-xl font-bold">
             ALX Polly
           </Link>
           <nav className="hidden md:flex items-center space-x-6">
-            <Link href="/polls" className="text-slate-600 hover:text-slate-900">
+            <Link href="/polls" className="hover:underline">
               My Polls
             </Link>
-            <Link
-              href="/create"
-              className="text-slate-600 hover:text-slate-900"
-            >
-              Create Poll
+            <Link href="/analytics" className="hover:underline flex items-center space-x-1">
+              <BarChart3 className="h-4 w-4" />
+              <span>Analytics</span>
             </Link>
           </nav>
-          <div className="flex items-center space-x-4">
-            <Button asChild>
+          <div className="flex items-center space-x-2">
+            <Button variant="secondary" asChild>
               <Link href="/create">Create Poll</Link>
             </Button>
+            <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -107,8 +111,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="flex-1 container mx-auto px-4 py-6">{children}</main>
-      <footer className="border-t bg-white py-4">
-        <div className="container mx-auto px-4 text-center text-sm text-slate-500">
+      <footer className="bg-secondary text-secondary-foreground py-4">
+        <div className="container mx-auto px-4 text-center text-sm">
           &copy; {new Date().getFullYear()} ALX Polly. All rights reserved.
         </div>
       </footer>

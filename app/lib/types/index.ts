@@ -41,6 +41,20 @@ export interface Vote {
   createdAt: Date;
 }
 
+// Comment types
+export interface Comment {
+  id: string;
+  poll_id: string;
+  user_id: string;
+  content: string;
+  created_at: Date;
+  updated_at: Date;
+  user?: {
+    name?: string;
+    email?: string;
+  };
+}
+
 // Form types
 export interface CreatePollFormData {
   title: string;
@@ -60,3 +74,8 @@ export interface RegisterFormData {
   email: string;
   password: string;
 }
+
+export type PageProps<T = {}> = {
+  params: T;
+  searchParams?: { [key: string]: string | string[] | undefined };
+};
