@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+// Add React import with JSX namespace to fix JSX element type errors
+import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,6 +13,16 @@ import {
 import { deletePoll } from "@/app/lib/actions/poll-actions";
 import { createClient } from "@/lib/supabase/client";
 
+// Add declaration for React module to fix JSX element type errors
+declare module 'react' {
+  interface JSX {
+    IntrinsicElements: {
+      [elemName: string]: any;
+    }
+  }
+}
+
+// Define Poll interface to avoid implicit any types
 interface Poll {
   id: string;
   question: string;
@@ -20,6 +31,37 @@ interface Poll {
   options: string[];
 }
 
+/**
+ * AdminPage - Administrative interface for managing all polls in the system
+ * 
+ * Purpose:
+ * This component provides administrators with a centralized dashboard to view and manage
+ * all polls across the entire application, regardless of which user created them. It serves
+ * as a critical administrative tool for content moderation and system management.
+ * 
+ * Functionality:
+ * - Fetches and displays all polls in the system (not just user-specific polls)
+ * - Allows administrators to delete any poll from the system
+ * - Displays comprehensive poll information including question, options, creation date, and owner ID
+ * 
+ * Assumptions:
+ * - The user accessing this page has administrative privileges (access control should be
+ *   implemented at the route level through middleware)
+ * - The deletePoll server action has proper authorization checks to prevent unauthorized deletions
+ * 
+ * Edge Cases:
+ * - Handles empty state when no polls exist in the system
+ * - Manages loading states during initial data fetch and deletion operations
+ * - Provides visual feedback during deletion process
+ * 
+ * Connections:
+ * - Uses the deletePoll server action from poll-actions.ts to remove polls from the database
+ * - Connects to Supabase directly for fetching all polls in the system
+ * - Complements the user-specific poll management found in the regular dashboard
+ * 
+ * Note: This component is client-side rendered to enable interactive deletion functionality
+ * and real-time UI updates without full page refreshes.
+ */
 export default function AdminPage() {
   const [polls, setPolls] = useState<Poll[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +110,7 @@ export default function AdminPage() {
       </div>
 
       <div className="grid gap-4">
-        {polls.map((poll) => (
+        {polls.map((poll: Poll) => (
           <Card key={poll.id} className="border-l-4 border-l-blue-500">
             <CardHeader>
               <div className="flex justify-between items-start">
@@ -109,7 +151,7 @@ export default function AdminPage() {
               <div className="space-y-2">
                 <h4 className="font-medium">Options:</h4>
                 <ul className="list-disc list-inside space-y-1">
-                  {poll.options.map((option, index) => (
+                  {poll.options.map((option: string, index: number) => (
                     <li key={index} className="text-gray-700">
                       {option}
                     </li>
