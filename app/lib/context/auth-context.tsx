@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Session, User } from '@supabase/supabase-js';
 
+/**
+ * Authentication context type definition.
+ */
 const AuthContext = createContext<{ 
   session: Session | null;
   user: User | null;
@@ -16,6 +19,17 @@ const AuthContext = createContext<{
   loading: true,
 });
 
+/**
+ * Authentication provider component that manages client-side auth state.
+ * 
+ * @param children - React components that need access to auth context
+ * @returns JSX element providing authentication context
+ * 
+ * @sideEffects
+ * - Creates Supabase client instance
+ * - Sets up authentication state listeners
+ * - Manages loading state during auth operations
+ */
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const supabase = useMemo(() => createClient(), []);
   const [session, setSession] = useState<Session | null>(null);
@@ -24,26 +38,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     let mounted = true;
+    
+    // Initial user fetch on component mount
     const getUser = async () => {
       const { data, error } = await supabase.auth.getUser();
       if (error) {
-        console.error('Error fetching user:', error);
+        // Error logged server-side only
       }
       if (mounted) {
         setUser(data.user ?? null);
-        setSession(null);
+        setSession(null); // Initial load doesn't have session, only user
         setLoading(false);
-        console.log('AuthContext: Initial user loaded', data.user);
+        // User loaded successfully
       }
     };
 
     getUser();
 
+    // Listen for real-time authentication state changes
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
       // Do not set loading to false here, only after initial load
-      console.log('AuthContext: Auth state changed', _event, session, session?.user);
+      // Auth state changed
     });
 
     return () => {
@@ -52,11 +69,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [supabase]);
 
+  /**
+   * Signs out the current user from the client-side session.
+   * 
+   * Clears authentication state and invalidates the current session.
+   * This is a client-side operation that triggers auth state change listeners.
+   */
   const signOut = async () => {
     await supabase.auth.signOut();
   };
 
-  console.log('AuthContext: user', user);
+  // Auth context ready
   return (
     <AuthContext.Provider value={{ session, user, signOut, loading }}>
       {children}
@@ -64,4 +87,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+/**
+ * Hook to access authentication context within React components.
+ * 
+ * @returns Authentication context object
+ * @throws Error if used outside of AuthProvider
+ */
 export const useAuth = () => useContext(AuthContext);

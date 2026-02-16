@@ -1,5 +1,16 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+
+/**
+ * Create a server-side Supabase client with cookie-based session management.
+ * 
+ * @returns Promise resolving to configured Supabase client
+ * 
+ * @sideEffects
+ * - Reads authentication cookies from Next.js request
+ * - May write new cookies for session management
+ * - Establishes server-side authentication context
+ */
 export async function createClient() {
   const cookieStore = await cookies()
   return createServerClient(

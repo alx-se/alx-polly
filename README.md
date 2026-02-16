@@ -1,96 +1,364 @@
-# ALX Polly: A Polling Application
+# ALX Polly: A Secure Polling Application
 
-Welcome to ALX Polly, a full-stack polling application built with Next.js, TypeScript, and Supabase. This project serves as a practical learning ground for modern web development concepts, with a special focus on identifying and fixing common security vulnerabilities.
+A modern, secure polling application built with Next.js App Router, TypeScript, and Supabase. Create polls, share them via QR codes, and collect votes with built-in security features and duplicate vote prevention.
 
-## About the Application
+## 🚀 Project Overview & Tech Stack
 
-ALX Polly allows authenticated users to create, share, and vote on polls. It's a simple yet powerful application that demonstrates key features of modern web development:
+**ALX Polly** is a full-stack polling application that allows users to create, share, and manage polls with enterprise-grade security features.
 
--   **Authentication**: Secure user sign-up and login.
--   **Poll Management**: Users can create, view, and delete their own polls.
--   **Voting System**: A straightforward system for casting and viewing votes.
--   **User Dashboard**: A personalized space for users to manage their polls.
+### Core Technologies
+- **Framework**: Next.js 15 with App Router
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS + shadcn/ui components
+- **Backend**: Supabase (PostgreSQL + Auth + Real-time)
+- **Validation**: Zod schemas
+- **Security**: Row Level Security (RLS), HMAC signatures, rate limiting
 
-The application is built with a modern tech stack:
+### Architecture
+- **Server Components**: Data fetching and rendering
+- **Server Actions**: Secure form handling and mutations
+- **Client Components**: Interactive UI elements
+- **Middleware**: Authentication and route protection
 
--   **Framework**: [Next.js](https://nextjs.org/) (App Router)
--   **Language**: [TypeScript](https://www.typescriptlang.org/)
--   **Backend & Database**: [Supabase](https://supabase.io/)
--   **UI**: [Tailwind CSS](https://tailwindcss.com/) with [shadcn/ui](https://ui.shadcn.com/)
--   **State Management**: React Server Components and Client Components
+## ✨ Features
 
----
+### 🔐 Authentication & Authorization
+- User registration and login with Supabase Auth
+- Secure session management with httpOnly cookies
+- Server-side ownership verification for all operations
+- Automatic redirects for unauthenticated users
 
-## 🚀 The Challenge: Security Audit & Remediation
+### 📊 Poll Management
+- **Create Polls**: Question + 2-10 options with validation
+- **Edit Polls**: Update questions and options (owner only)
+- **Delete Polls**: Remove polls with confirmation (owner only)
+- **View Results**: Real-time vote counts and percentages
+- **Dashboard**: Manage all your polls in one place
 
-As a developer, writing functional code is only half the battle. Ensuring that the code is secure, robust, and free of vulnerabilities is just as critical. This version of ALX Polly has been intentionally built with several security flaws, providing a real-world scenario for you to practice your security auditing skills.
+### 🗳️ Public Voting
+- **Anonymous Voting**: No registration required to vote
+- **Duplicate Prevention**: HMAC-based signature system prevents multiple votes
+- **Real-time Results**: Live vote counts and percentage calculations
+- **Mobile Responsive**: Works perfectly on all devices
 
-**Your mission is to act as a security engineer tasked with auditing this codebase.**
+### 🔗 Sharing & Distribution
+- **Share Links**: Direct URLs to poll pages
+- **QR Code Generation**: Easy mobile sharing
+- **Social Media**: Twitter sharing integration
+- **Copy to Clipboard**: One-click link copying
 
-### Your Objectives:
+### 🛡️ Security Features
+- **Input Validation**: Zod schemas with sanitization
+- **XSS Protection**: HTML tag stripping and content sanitization
+- **Rate Limiting**: 20 requests per minute per IP
+- **Row Level Security**: Database-level access control
+- **Security Headers**: CSP, X-Frame-Options, and more
+- **Vote Deduplication**: Prevents multiple votes from same device
 
-1.  **Identify Vulnerabilities**:
-    -   Thoroughly review the codebase to find security weaknesses.
-    -   Pay close attention to user authentication, data access, and business logic.
-    -   Think about how a malicious actor could misuse the application's features.
+## 🛠️ Setup
 
-2.  **Understand the Impact**:
-    -   For each vulnerability you find, determine the potential impact.Query your AI assistant about it. What data could be exposed? What unauthorized actions could be performed?
+### Prerequisites
+- **Node.js**: Version 18.17 or later
+- **Package Manager**: npm or pnpm
+- **Supabase Account**: Free tier available
 
-3.  **Propose and Implement Fixes**:
-    -   Once a vulnerability is identified, ask your AI assistant to fix it.
-    -   Write secure, efficient, and clean code to patch the security holes.
-    -   Ensure that your fixes do not break existing functionality for legitimate users.
+### 1. Supabase Configuration
 
-### Where to Start?
+#### Create a Supabase Project
+1. Go to [supabase.com](https://supabase.com) and create a new project
+2. Note your project URL and anon key from Settings > API
 
-A good security audit involves both static code analysis and dynamic testing. Here’s a suggested approach:
+#### Enable Row Level Security
+Run this SQL in your Supabase SQL editor:
 
-1.  **Familiarize Yourself with the Code**:
-    -   Start with `app/lib/actions/` to understand how the application interacts with the database.
-    -   Explore the page routes in the `app/(dashboard)/` directory. How is data displayed and managed?
-    -   Look for hidden or undocumented features. Are there any pages not linked in the main UI?
+```sql
+-- Enable RLS on all tables
+ALTER TABLE polls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE poll_options ENABLE ROW LEVEL SECURITY;
+ALTER TABLE votes ENABLE ROW LEVEL SECURITY;
 
-2.  **Use Your AI Assistant**:
-    -   This is an open-book test. You are encouraged to use AI tools to help you.
-    -   Ask your AI assistant to review snippets of code for security issues.
-    -   Describe a feature's behavior to your AI and ask it to identify potential attack vectors.
-    -   When you find a vulnerability, ask your AI for the best way to patch it.
+-- Create polls table
+CREATE TABLE IF NOT EXISTS polls (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  question TEXT NOT NULL,
+  options TEXT[] NOT NULL,
+  user_id UUID REFERENCES auth.users(id) NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 
----
+-- Create poll_options table
+CREATE TABLE IF NOT EXISTS poll_options (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  poll_id UUID REFERENCES polls(id) ON DELETE CASCADE NOT NULL,
+  option_text TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 
-## Getting Started
+-- Create votes table
+CREATE TABLE IF NOT EXISTS votes (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  poll_id UUID REFERENCES polls(id) ON DELETE CASCADE NOT NULL,
+  user_id UUID REFERENCES auth.users(id),
+  option_index INTEGER NOT NULL,
+  signature VARCHAR(255),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 
-To begin your security audit, you'll need to get the application running on your local machine.
+-- Add required columns
+ALTER TABLE votes ADD COLUMN IF NOT EXISTS signature VARCHAR(255);
+ALTER TABLE polls ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
 
-### 1. Prerequisites
+-- Create unique constraints
+CREATE UNIQUE INDEX IF NOT EXISTS idx_votes_poll_signature_unique 
+ON votes (poll_id, signature) 
+WHERE signature IS NOT NULL;
 
--   [Node.js](https://nodejs.org/) (v20.x or higher recommended)
--   [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
--   A [Supabase](https://supabase.io/) account (the project is pre-configured, but you may need your own for a clean slate).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_poll_options_poll_idx_unique 
+ON poll_options (poll_id, idx);
 
-### 2. Installation
+-- RLS Policies
+-- Polls: Public read, owner-only write
+CREATE POLICY "Polls are publicly readable" ON polls FOR SELECT USING (true);
+CREATE POLICY "Users can insert their own polls" ON polls FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update their own polls" ON polls FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete their own polls" ON polls FOR DELETE USING (auth.uid() = user_id);
 
-Clone the repository and install the dependencies:
+-- Poll options: Public read, owner-only management
+CREATE POLICY "Poll options are publicly readable" ON poll_options FOR SELECT USING (true);
+CREATE POLICY "Users can manage options for their polls" ON poll_options 
+FOR ALL USING (
+  EXISTS (SELECT 1 FROM polls WHERE polls.id = poll_options.poll_id AND polls.user_id = auth.uid())
+);
 
-```bash
-git clone <repository-url>
-cd alx-polly
-npm install
+-- Votes: Public insert, no updates/deletes
+CREATE POLICY "Anyone can vote on active polls" ON votes 
+FOR INSERT WITH CHECK (
+  EXISTS (SELECT 1 FROM polls WHERE polls.id = votes.poll_id AND polls.is_active = true)
+);
+CREATE POLICY "Votes cannot be updated" ON votes FOR UPDATE USING (false);
+CREATE POLICY "Votes cannot be deleted" ON votes FOR DELETE USING (false);
 ```
 
-### 3. Environment Variables
+### 2. Environment Variables
 
-The project uses Supabase for its backend. An environment file `.env.local` is needed.Use the keys you created during the Supabase setup process.
-
-### 4. Running the Development Server
-
-Start the application in development mode:
+Create a `.env.local` file in the project root:
 
 ```bash
+# Supabase Configuration (Required)
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+
+# Vote Signature Security (Required for vote deduplication)
+VOTE_SIGNING_SECRET=your_32_character_random_secret_key_here
+
+# Optional: Supabase Service Role Key (for admin operations)
+SUPABASE_SECRET_KEY=your_supabase_service_role_key
+```
+
+#### Generate Vote Signing Secret
+```bash
+# Generate a secure 32-character secret
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+## 🚀 Run Locally
+
+### Installation
+```bash
+# Clone the repository
+git clone https://github.com/your-username/alx-polly.git
+cd alx-polly
+
+# Install dependencies
+npm install
+# or
+pnpm install
+```
+
+### Development
+```bash
+# Start the development server
+npm run dev
+# or
+pnpm dev
+
+# Open http://localhost:3000 in your browser
+```
+
+### Production Build
+```bash
+# Build the application
+npm run build
+# or
+pnpm build
+
+# Start production server
+npm start
+# or
+pnpm start
+```
+
+## 📖 Usage
+
+### Creating a Poll
+1. **Register/Login**: Create an account or sign in
+2. **Navigate to Create**: Click "Create New Poll" from the dashboard
+3. **Fill Details**:
+   - **Question**: 10-500 characters, required
+   - **Options**: 2-10 options, each 2-200 characters
+   - **Validation**: Real-time validation with helpful error messages
+4. **Submit**: Click "Create Poll" to save
+
+### Sharing a Poll
+1. **From Dashboard**: Click on any poll to view details
+2. **Share Options**:
+   - **Copy Link**: Click "Copy Link" button
+   - **QR Code**: Scan the generated QR code
+   - **Social Media**: Share on Twitter with pre-filled text
+3. **Public Access**: Anyone with the link can vote (no registration required)
+
+### Voting Flow
+1. **Access Poll**: Visit the public poll URL
+2. **Select Option**: Choose your preferred option
+3. **Submit Vote**: Click "Vote" to submit
+4. **View Results**: See real-time vote counts and percentages
+5. **Duplicate Prevention**: Cannot vote again from the same device
+
+### Managing Polls
+1. **Dashboard**: View all your polls with creation dates
+2. **Edit Poll**: Click "Edit" to modify questions/options
+3. **Delete Poll**: Click "Delete" with confirmation dialog
+4. **View Results**: See detailed vote breakdowns
+
+## 🧪 Testing
+
+### Available Scripts
+```bash
+# Type checking
+npm run tsc
+
+# Linting
+npm run lint
+
+# Build verification
+npm run build
+
+# Development server
 npm run dev
 ```
 
-The application will be available at `http://localhost:3000`.
+### Test Coverage
+- **TypeScript**: Full type safety with strict mode
+- **ESLint**: Zero warnings or errors
+- **Build**: Production-ready builds
+- **Security**: Comprehensive input validation and sanitization
 
-Good luck, engineer! This is your chance to step into the shoes of a security professional and make a real impact on the quality and safety of this application. Happy hunting!
+## 🔒 Security Notes
+
+### Server-Side Security
+- **Server Actions**: All mutations handled server-side
+- **Ownership Checks**: Every operation verifies user ownership
+- **Input Validation**: Zod schemas with sanitization
+- **Rate Limiting**: 20 requests per minute per IP address
+
+### Vote Security
+- **Duplicate Prevention**: HMAC-based signatures prevent multiple votes
+- **HttpOnly Cookies**: Secure vote signature storage
+- **Database Constraints**: Unique indexes enforce vote deduplication
+- **No Client Storage**: All vote data stored server-side
+
+### Database Security
+- **Row Level Security**: Database-level access control
+- **Public Read**: Polls are publicly readable
+- **Owner-Only Write**: Only poll creators can modify their polls
+- **Append-Only Votes**: Votes cannot be updated or deleted
+
+### HTTP Security
+- **Content Security Policy**: Restrictive CSP headers
+- **X-Frame-Options**: Prevents clickjacking
+- **X-Content-Type-Options**: Prevents MIME sniffing
+- **Referrer-Policy**: Controls referrer information
+
+## 🔧 Troubleshooting
+
+### Common Issues
+
+#### Supabase Connection Errors
+```bash
+# Check environment variables
+echo $NEXT_PUBLIC_SUPABASE_URL
+echo $NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+# Verify Supabase project is active
+# Check Supabase dashboard for project status
+```
+
+#### Database Permission Errors
+```sql
+-- Verify RLS policies are enabled
+SELECT schemaname, tablename, rowsecurity 
+FROM pg_tables 
+WHERE tablename IN ('polls', 'poll_options', 'votes');
+
+-- Check if policies exist
+SELECT * FROM pg_policies WHERE tablename = 'polls';
+```
+
+#### Vote Signature Errors
+```bash
+# Verify VOTE_SIGNING_SECRET is set
+echo $VOTE_SIGNING_SECRET
+
+# Check secret length (should be 32+ characters)
+node -e "console.log(process.env.VOTE_SIGNING_SECRET?.length)"
+```
+
+#### Build Errors
+```bash
+# Clear Next.js cache
+rm -rf .next
+
+# Reinstall dependencies
+rm -rf node_modules package-lock.json
+npm install
+
+# Check TypeScript errors
+npm run tsc
+```
+
+### Environment Setup Issues
+1. **Missing .env.local**: Create file with required variables
+2. **Wrong Supabase URL**: Use project URL from Supabase dashboard
+3. **Invalid Anon Key**: Copy from Settings > API in Supabase
+4. **Missing Vote Secret**: Generate using the provided command
+
+### Database Issues
+1. **Tables Not Created**: Run the SQL setup script
+2. **RLS Not Enabled**: Execute ALTER TABLE statements
+3. **Policies Missing**: Create policies from the setup section
+4. **Indexes Not Created**: Run CREATE INDEX statements
+
+## 📚 Additional Resources
+
+- [Next.js Documentation](https://nextjs.org/docs)
+- [Supabase Documentation](https://supabase.com/docs)
+- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
+- [shadcn/ui Components](https://ui.shadcn.com/)
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Run tests and linting
+5. Submit a pull request
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+---
+
+**Security Status**: ✅ All critical and high-severity vulnerabilities have been remediated. The application follows security best practices with proper authorization, input validation, and data protection measures.
