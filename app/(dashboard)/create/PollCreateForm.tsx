@@ -1,47 +1,94 @@
 "use client";
 
-import { useState } from "react";
-import { createPoll } from "@/app/lib/actions/poll-actions";
+import { useState, FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/**
+ * A client component form for creating a new poll.
+ * It manages the poll's question and options, handles form submission,
+ * and displays error or success messages.
+ */
 export default function PollCreateForm() {
+  // State to hold the poll question.
+  const [question, setQuestion] = useState("");
+  // State to hold the list of poll options.
   const [options, setOptions] = useState(["", ""]);
+  // State for storing any errors that occur during poll creation.
   const [error, setError] = useState<string | null>(null);
+  // State to indicate whether the poll was created successfully.
   const [success, setSuccess] = useState(false);
 
+  /**
+   * Updates the value of a specific poll option.
+   * @param idx - The index of the option to update.
+   * @param value - The new value for the option.
+   */
   const handleOptionChange = (idx: number, value: string) => {
     setOptions((opts) => opts.map((opt, i) => (i === idx ? value : opt)));
   };
 
+  /**
+   * Adds a new, empty option field to the form.
+   */
   const addOption = () => setOptions((opts) => [...opts, ""]);
+
+  /**
+   * Removes an option field from the form.
+   * Ensures that there are always at least two options.
+   * @param idx - The index of the option to remove.
+   */
   const removeOption = (idx: number) => {
     if (options.length > 2) {
       setOptions((opts) => opts.filter((_, i) => i !== idx));
     }
   };
 
+  /**
+   * Handles the form submission to create a new poll.
+   * @param e - The form event.
+   */
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(false);
+
+    const res = await fetch("/api/polls", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        question,
+        options: options.filter(Boolean), // Filter out empty options
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setError(data.error || "Something went wrong.");
+    } else {
+      setSuccess(true);
+      // Redirect to the polls page after a short delay to show the success message.
+      setTimeout(() => {
+        window.location.href = "/polls";
+      }, 1200);
+    }
+  };
+
   return (
-    <form
-      action={async (formData) => {
-        setError(null);
-        setSuccess(false);
-        const res = await createPoll(formData);
-        if (res?.error) {
-          setError(res.error);
-        } else {
-          setSuccess(true);
-          setTimeout(() => {
-            window.location.href = "/polls";
-          }, 1200);
-        }
-      }}
-      className="space-y-6 max-w-md mx-auto"
-    >
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-md mx-auto">
       <div>
         <Label htmlFor="question">Poll Question</Label>
-        <Input name="question" id="question" required />
+        <Input
+          name="question"
+          id="question"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          required
+        />
       </div>
       <div>
         <Label>Options</Label>
@@ -53,6 +100,7 @@ export default function PollCreateForm() {
               onChange={(e) => handleOptionChange(idx, e.target.value)}
               required
             />
+            {/* Only show the remove button if there are more than two options. */}
             {options.length > 2 && (
               <Button type="button" variant="destructive" onClick={() => removeOption(idx)}>
                 Remove
@@ -69,4 +117,4 @@ export default function PollCreateForm() {
       <Button type="submit">Create Poll</Button>
     </form>
   );
-} 
+}

@@ -12,6 +12,9 @@ import {
 } from "@/components/ui/card";
 import { Copy, Share2, Twitter, Facebook, Mail } from "lucide-react";
 import { toast } from "sonner";
+import QRCode from "react-qr-code";
+
+import { sanitize } from "@/app/lib/utils";
 
 interface VulnerableShareProps {
   pollId: string;
@@ -41,7 +44,7 @@ export default function VulnerableShare({
   };
 
   const shareOnTwitter = () => {
-    const text = encodeURIComponent(`Check out this poll: ${pollTitle}`);
+    const text = encodeURIComponent(`Check out this poll: ${sanitize(pollTitle)}`);
     const url = encodeURIComponent(shareUrl);
     window.open(
       `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
@@ -58,7 +61,7 @@ export default function VulnerableShare({
   };
 
   const shareViaEmail = () => {
-    const subject = encodeURIComponent(`Poll: ${pollTitle}`);
+    const subject = encodeURIComponent(`Poll: ${sanitize(pollTitle)}`);
     const body = encodeURIComponent(
       `Hi! I'd like to share this poll with you: ${shareUrl}`,
     );
@@ -128,6 +131,20 @@ export default function VulnerableShare({
               <Mail className="h-4 w-4" />
               Email
             </Button>
+          </div>
+        </div>
+
+        {/* QR Code Display */}
+        <div className="space-y-2 pt-4 text-center">
+          <label className="text-sm font-medium text-gray-700">
+            Share via QR Code
+          </label>
+          <div className="flex justify-center p-4 bg-white rounded-lg">
+            {shareUrl ? (
+              <QRCode value={shareUrl} size={128} />
+            ) : (
+              <div className="w-32 h-32 bg-gray-200 animate-pulse rounded-lg" />
+            )}
           </div>
         </div>
       </CardContent>
